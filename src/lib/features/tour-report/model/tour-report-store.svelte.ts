@@ -31,6 +31,7 @@ export class TourReportStore {
 	createTour(draft: TourDraft): void {
 		const now = nowIso();
 		this.data.tours.unshift({ ...draft, id: createId(), createdAt: now, updatedAt: now });
+		this.#enrol(draft.touristIds, draft.excursionIds);
 		this.persist();
 	}
 
@@ -38,13 +39,73 @@ export class TourReportStore {
 		const tour = this.data.tours.find((item) => item.id === id);
 		if (!tour) return;
 
+		const before = { touristIds: [...tour.touristIds], excursionIds: [...tour.excursionIds] };
 		Object.assign(tour, draft, { updatedAt: nowIso() });
+
+		// Only the pairs this edit actually created or broke change — anyone the
+		// leader already unticked from an excursion stays unticked.
+		const addedTourists = tour.touristIds.filter((item) => !before.touristIds.includes(item));
+		const addedExcursions = tour.excursionIds.filter((item) => !before.excursionIds.includes(item));
+		this.#enrol(addedTourists, tour.excursionIds);
+		this.#enrol(tour.touristIds, addedExcursions);
+		this.#withdraw(
+			before.touristIds.filter((item) => !tour.touristIds.includes(item)),
+			before.excursionIds
+		);
+		this.#withdraw(
+			before.touristIds,
+			before.excursionIds.filter((item) => !tour.excursionIds.includes(item))
+		);
 		this.persist();
 	}
 
 	deleteTour(id: string): void {
+		const tour = this.data.tours.find((item) => item.id === id);
 		this.data.tours = this.data.tours.filter((item) => item.id !== id);
+		if (tour) this.#withdraw(tour.touristIds, tour.excursionIds);
 		this.persist();
+	}
+
+	/**
+	 * Excursion participation is a subset of tour membership: a tourist who joins
+	 * a tour goes on all its excursions until the leader unticks them, and one
+	 * who leaves is dropped from every excursion no other tour still gives access to.
+	 */
+	#enrol(touristIds: string[], excursionIds: string[]): void {
+		if (!touristIds.length || !excursionIds.length) return;
+		const now = nowIso();
+
+		for (const excursion of this.data.excursions) {
+			if (!excursionIds.includes(excursion.id)) continue;
+			const missing = touristIds.filter((id) => !excursion.touristIds.includes(id));
+			if (!missing.length) continue;
+
+			excursion.touristIds = [...excursion.touristIds, ...missing];
+			excursion.updatedAt = now;
+		}
+	}
+
+	#withdraw(touristIds: string[], excursionIds: string[]): void {
+		if (!touristIds.length || !excursionIds.length) return;
+		const now = nowIso();
+
+		for (const excursion of this.data.excursions) {
+			if (!excursionIds.includes(excursion.id)) continue;
+			const eligible = this.#eligibleTouristIds(excursion.id);
+			const kept = excursion.touristIds.filter(
+				(id) => !touristIds.includes(id) || eligible.includes(id)
+			);
+			if (kept.length === excursion.touristIds.length) continue;
+
+			excursion.touristIds = kept;
+			excursion.updatedAt = now;
+		}
+	}
+
+	#eligibleTouristIds(excursionId: string): string[] {
+		return this.data.tours
+			.filter((tour) => tour.excursionIds.includes(excursionId))
+			.flatMap((tour) => tour.touristIds);
 	}
 
 	createTourist(draft: TouristDraft, tourIds: string[] = []): void {
@@ -72,6 +133,7 @@ export class TourReportStore {
 	 */
 	#assignTouristToTours(touristId: string, tourIds: string[]): void {
 		const now = nowIso();
+		const leftExcursionIds: string[] = [];
 
 		for (const tour of this.data.tours) {
 			const shouldBelong = tourIds.includes(tour.id);
@@ -82,7 +144,14 @@ export class TourReportStore {
 				? [...tour.touristIds, touristId]
 				: tour.touristIds.filter((id) => id !== touristId);
 			tour.updatedAt = now;
+
+			if (shouldBelong) this.#enrol([touristId], tour.excursionIds);
+			else leftExcursionIds.push(...tour.excursionIds);
 		}
+
+		// Withdraw after every tour is updated, so a tour the tourist still
+		// belongs to keeps them enrolled.
+		this.#withdraw([touristId], leftExcursionIds);
 	}
 
 	deleteTourist(id: string): void {
@@ -91,6 +160,7 @@ export class TourReportStore {
 			tour.touristIds = tour.touristIds.filter((touristId) => touristId !== id);
 		}
 		for (const excursion of this.data.excursions) {
+			excursion.touristIds = excursion.touristIds.filter((touristId) => touristId !== id);
 			excursion.paidTouristIds = excursion.paidTouristIds.filter((touristId) => touristId !== id);
 		}
 		this.persist();
@@ -101,6 +171,7 @@ export class TourReportStore {
 		this.data.excursions.unshift({
 			...draft,
 			id: createId(),
+			touristIds: [],
 			paidTouristIds: [],
 			receipts: [],
 			createdAt: now,
@@ -159,6 +230,23 @@ export class TourReportStore {
 		if (!excursion || excursion.status === status) return;
 
 		excursion.status = status;
+		excursion.updatedAt = nowIso();
+		this.persist();
+	}
+
+	/** Replaces the participant list; ids outside the excursion's tours are dropped. */
+	setExcursionParticipants(id: string, touristIds: string[]): void {
+		const excursion = this.data.excursions.find((item) => item.id === id);
+		if (!excursion) return;
+
+		const eligible = this.#eligibleTouristIds(id);
+		const next = touristIds.filter((touristId) => eligible.includes(touristId));
+		const same =
+			next.length === excursion.touristIds.length &&
+			next.every((touristId) => excursion.touristIds.includes(touristId));
+		if (same) return;
+
+		excursion.touristIds = next;
 		excursion.updatedAt = nowIso();
 		this.persist();
 	}

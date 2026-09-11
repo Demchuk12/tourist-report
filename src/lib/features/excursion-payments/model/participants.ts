@@ -2,10 +2,15 @@ import type { Excursion } from '$lib/entities/excursion/model/types';
 import type { Tourist } from '$lib/entities/tourist/model/types';
 import type { TourReportData } from '$lib/shared/api/tour-report-repository';
 
-export type ExcursionParticipant = {
+export type ExcursionCandidate = {
 	tourist: Tourist;
-	/** Names of the tours through which this tourist joined the excursion. */
+	/** Names of the tours through which this tourist can join the excursion. */
 	viaTours: string[];
+	/** Whether the tourist actually goes (`excursion.touristIds`). */
+	enrolled: boolean;
+};
+
+export type ExcursionParticipant = ExcursionCandidate & {
 	paid: boolean;
 };
 
@@ -17,14 +22,13 @@ export type PaymentSummary = {
 };
 
 /**
- * There is no direct excursion → tourist relation: participation is derived
- * from the tours that include the excursion. A tourist booked through two tours
- * still appears once.
+ * Everyone who *could* go: the tourists of the tours that include the
+ * excursion. A tourist booked through two tours still appears once.
  */
-export function collectParticipants(
+export function collectCandidates(
 	data: TourReportData,
 	excursion: Excursion
-): ExcursionParticipant[] {
+): ExcursionCandidate[] {
 	const toursByTourist = new Map<string, string[]>();
 
 	for (const tour of data.tours) {
@@ -42,7 +46,20 @@ export function collectParticipants(
 		.map((tourist) => ({
 			tourist,
 			viaTours: toursByTourist.get(tourist.id) ?? [],
-			paid: excursion.paidTouristIds.includes(tourist.id)
+			enrolled: excursion.touristIds.includes(tourist.id)
+		}));
+}
+
+/** The candidates the leader kept on the list, with their payment state. */
+export function collectParticipants(
+	data: TourReportData,
+	excursion: Excursion
+): ExcursionParticipant[] {
+	return collectCandidates(data, excursion)
+		.filter((candidate) => candidate.enrolled)
+		.map((candidate) => ({
+			...candidate,
+			paid: excursion.paidTouristIds.includes(candidate.tourist.id)
 		}));
 }
 

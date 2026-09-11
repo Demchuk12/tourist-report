@@ -5,7 +5,7 @@ import type { TourReportData } from '$lib/shared/api/tour-report-repository';
 
 export type SettlementLine = {
 	excursion: Excursion;
-	/** Tourists of *this* tour — an excursion shared with another tour is billed per tour. */
+	/** Enrolled tourists of *this* tour — an excursion shared with another tour is billed per tour. */
 	participants: number;
 	paidCount: number;
 	expectedAmount: number;
@@ -31,8 +31,9 @@ export function calculateTourSettlement(data: TourReportData, tour: Tour): TourS
 	const lines: SettlementLine[] = data.excursions
 		.filter((excursion) => tour.excursionIds.includes(excursion.id))
 		.map((excursion) => {
-			const participants = tour.touristIds.length;
-			const paidCount = tour.touristIds.filter((touristId) =>
+			const participantIds = tourParticipantIds(tour, excursion);
+			const participants = participantIds.length;
+			const paidCount = participantIds.filter((touristId) =>
 				excursion.paidTouristIds.includes(touristId)
 			).length;
 
@@ -55,4 +56,9 @@ export function calculateTourSettlement(data: TourReportData, tour: Tour): TourS
 		expectedTotal: billableLines.reduce((total, line) => total + line.expectedAmount, 0),
 		collectedTotal: billableLines.reduce((total, line) => total + line.collectedAmount, 0)
 	};
+}
+
+/** Tourists of the tour who are on the excursion's own participant list. */
+export function tourParticipantIds(tour: Tour, excursion: Excursion): string[] {
+	return tour.touristIds.filter((touristId) => excursion.touristIds.includes(touristId));
 }

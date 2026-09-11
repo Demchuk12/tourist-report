@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Excursion } from '$lib/entities/excursion/model/types';
 	import {
+		collectCandidates,
 		collectParticipants,
 		summarisePayments
 	} from '$lib/features/excursion-payments/model/participants';
@@ -14,6 +15,7 @@
 
 	const locale = getLocale();
 
+	const candidates = $derived(collectCandidates(store.data, excursion));
 	const participants = $derived(collectParticipants(store.data, excursion));
 	const summary = $derived(summarisePayments(participants, excursion.price));
 </script>
@@ -57,7 +59,9 @@
 		{/each}
 	</ul>
 {:else}
-	<p class="payments-empty">{m.payments_empty()}</p>
+	<p class="payments-empty">
+		{candidates.length ? m.payments_none_enrolled() : m.payments_empty()}
+	</p>
 {/if}
 
 <style>

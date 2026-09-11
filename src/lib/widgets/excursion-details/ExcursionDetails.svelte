@@ -3,6 +3,8 @@
 	import { EXCURSION_STATUSES, excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { ExcursionDraft } from '$lib/entities/excursion/model/types';
 	import ExcursionForm from '$lib/features/excursion-form/ui/ExcursionForm.svelte';
+	import ExcursionParticipantsForm from '$lib/features/excursion-participants/ui/ExcursionParticipantsForm.svelte';
+	import { collectCandidates } from '$lib/features/excursion-payments/model/participants';
 	import ExcursionPayments from '$lib/features/excursion-payments/ui/ExcursionPayments.svelte';
 	import ExcursionReceipts from '$lib/features/excursion-receipts/ui/ExcursionReceipts.svelte';
 	import type { TourReportStore } from '$lib/features/tour-report/model/tour-report-store.svelte';
@@ -21,6 +23,7 @@
 
 	const locale = getLocale();
 	let formOpen = $state(false);
+	let participantsOpen = $state(false);
 
 	const excursion = $derived(store.data.excursions.find((item) => item.id === id) ?? null);
 
@@ -50,6 +53,13 @@
 				subtitle: `⌖ ${tour.destination} · ${formatDateRange(tour.startDate, tour.endDate, locale)}`
 			}))
 	);
+
+	const candidates = $derived(excursion ? collectCandidates(store.data, excursion) : []);
+
+	function saveParticipants(touristIds: string[]): void {
+		if (excursion) store.setExcursionParticipants(excursion.id, touristIds);
+		participantsOpen = false;
+	}
 
 	function save(draft: ExcursionDraft): void {
 		if (excursion) store.updateExcursion(excursion.id, draft);
@@ -95,7 +105,17 @@
 			</article>
 
 			<article class="detail-panel">
-				<h2>{m.payments_title()}</h2>
+				<div class="panel-heading">
+					<h2>{m.payments_title()} <span class="count">{excursion.touristIds.length}</span></h2>
+					<button
+						class="button ghost participants-button"
+						type="button"
+						disabled={!candidates.length}
+						onclick={() => (participantsOpen = true)}
+					>
+						{m.action_edit_participants()}
+					</button>
+				</div>
 				<ExcursionPayments {store} {excursion} />
 			</article>
 
@@ -120,6 +140,16 @@
 	{/if}
 </section>
 
+{#if participantsOpen && excursion}
+	<Modal title={m.edit_participants_title()} onClose={() => (participantsOpen = false)}>
+		<ExcursionParticipantsForm
+			{candidates}
+			onSubmit={saveParticipants}
+			onCancel={() => (participantsOpen = false)}
+		/>
+	</Modal>
+{/if}
+
 {#if formOpen && excursion}
 	<Modal title={m.edit_excursion_title()} onClose={() => (formOpen = false)}>
 		<ExcursionForm {excursion} onSubmit={save} onCancel={() => (formOpen = false)} />
@@ -127,6 +157,26 @@
 {/if}
 
 <style>
+	.panel-heading {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.participants-button {
+		flex: 0 0 auto;
+		min-height: 2.1rem;
+		padding: 0.35rem 0.75rem;
+		font-size: 0.74rem;
+	}
+
+	.participants-button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+		transform: none;
+	}
+
 	/* One tap to record what happened, without opening the edit form. */
 	.status-switch {
 		display: flex;

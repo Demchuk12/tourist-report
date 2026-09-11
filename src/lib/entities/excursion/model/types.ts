@@ -14,9 +14,12 @@ export type Excursion = {
 	/** Price per participant. */
 	price: number;
 	/**
-	 * Participants are derived from the tours this excursion belongs to, so only
-	 * the paid ones are stored here — anyone absent from the list is unpaid.
+	 * Who actually goes. Only tourists of the tours this excursion belongs to are
+	 * eligible; joining such a tour enrols a tourist here automatically, and the
+	 * leader unticks those who skip the excursion.
 	 */
+	touristIds: string[];
+	/** Only the paid participants are stored here — anyone absent from the list is unpaid. */
 	paidTouristIds: string[];
 	/** Receipt photos for the group leader's reporting; managed outside the form. */
 	receipts: Attachment[];

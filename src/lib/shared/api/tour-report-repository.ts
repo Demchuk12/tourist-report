@@ -4,7 +4,7 @@ import type { Tour } from '$lib/entities/tour/model/types';
 import type { Tourist } from '$lib/entities/tourist/model/types';
 
 /** Bump when the stored shape changes, and extend `parseTourReportData` to migrate. */
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 export type TourReportData = {
 	version: typeof DATA_VERSION;
@@ -46,15 +46,19 @@ export function parseTourReportData(value: unknown): TourReportData | null {
 	if (!value || typeof value !== 'object') return null;
 
 	const data = value as StoredShape;
-	if (data.version !== 1 && data.version !== DATA_VERSION) return null;
+	if (data.version !== 1 && data.version !== 2 && data.version !== DATA_VERSION) return null;
 	if (!Array.isArray(data.tours) || !Array.isArray(data.tourists)) return null;
 	if (!Array.isArray(data.excursions)) return null;
 
+	const tours = (data.tours as Loose<Tour>[]).map(normalizeTour);
+
 	return {
 		version: DATA_VERSION,
-		tours: (data.tours as Loose<Tour>[]).map(normalizeTour),
+		tours,
 		tourists: (data.tourists as Loose<Tourist>[]).map(normalizeTourist),
-		excursions: (data.excursions as Loose<Excursion>[]).map(normalizeExcursion)
+		excursions: (data.excursions as Loose<Excursion>[]).map((excursion) =>
+			normalizeExcursion(excursion, tours)
+		)
 	};
 }
 
@@ -89,9 +93,11 @@ function normalizeTourist(tourist: Loose<Tourist>): Tourist {
 	};
 }
 
-function normalizeExcursion(excursion: Loose<Excursion>): Excursion {
+function normalizeExcursion(excursion: Loose<Excursion>, tours: Tour[]): Excursion {
+	const id = text(excursion.id);
+
 	return {
-		id: text(excursion.id),
+		id,
 		title: text(excursion.title),
 		location: text(excursion.location),
 		date: text(excursion.date),
@@ -102,11 +108,25 @@ function normalizeExcursion(excursion: Loose<Excursion>): Excursion {
 		// Literals rather than imported constants: `shared` must not depend on
 		// `entities` at runtime. The types still check the values.
 		status: isExcursionStatus(excursion.status) ? excursion.status : 'pending',
+		// Before v3 everyone in a tour went on every excursion of that tour, so a
+		// missing list is upgraded to exactly that; an empty one stays empty.
+		touristIds: Array.isArray(excursion.touristIds)
+			? idList(excursion.touristIds)
+			: enrolledThroughTours(id, tours),
 		paidTouristIds: idList(excursion.paidTouristIds),
 		receipts: Array.isArray(excursion.receipts) ? (excursion.receipts as Attachment[]) : [],
 		createdAt: text(excursion.createdAt),
 		updatedAt: text(excursion.updatedAt)
 	};
+}
+
+function enrolledThroughTours(excursionId: string, tours: Tour[]): string[] {
+	const ids = new Set<string>();
+	for (const tour of tours) {
+		if (!tour.excursionIds.includes(excursionId)) continue;
+		for (const touristId of tour.touristIds) ids.add(touristId);
+	}
+	return [...ids];
 }
 
 function isTourStatus(value: unknown): value is Tour['status'] {
