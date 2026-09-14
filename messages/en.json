@@ -74,6 +74,8 @@
 	"detail_information": "Details",
 	"detail_related_tours": "Related tours",
 	"detail_no_related_tours": "This record is not part of any tour yet.",
+	"detail_related_excursions": "Related excursions",
+	"detail_no_related_excursions": "This tourist is not enrolled in any excursion yet.",
 	"detail_no_tourists": "No tourists assigned to this tour yet.",
 	"detail_no_excursions": "No excursions assigned to this tour yet.",
 	"field_created_at": "Created",

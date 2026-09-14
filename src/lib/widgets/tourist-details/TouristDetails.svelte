@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { TouristDraft } from '$lib/entities/tourist/model/types';
 	import type { TourReportStore } from '$lib/features/tour-report/model/tour-report-store.svelte';
 	import TouristForm from '$lib/features/tourist-form/ui/TouristForm.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatDateRange, formatDateTime } from '$lib/shared/lib/date';
+	import { formatDate, formatDateRange, formatDateTime } from '$lib/shared/lib/date';
 	import { entityRoute } from '$lib/shared/model/navigation';
 	import DetailHeader from '$lib/shared/ui/DetailHeader.svelte';
 	import EmptyState from '$lib/shared/ui/EmptyState.svelte';
@@ -53,6 +54,20 @@
 			}))
 	);
 
+	const relatedExcursions = $derived<RelationItem[]>(
+		store.data.excursions
+			.filter((excursion) => excursion.touristIds.includes(id))
+			.map((excursion) => ({
+				id: excursion.id,
+				href: entityRoute.excursion.detail(excursion.id),
+				title: excursion.title,
+				subtitle: `⌖ ${excursion.location} · ${excursionStatusLabels[excursion.status]()} · ${
+					excursion.paidTouristIds.includes(id) ? m.payment_paid() : m.payment_unpaid()
+				}`,
+				badge: `${formatDate(excursion.date, locale)}${excursion.time ? ` · ${excursion.time}` : ''}`
+			}))
+	);
+
 	function save(draft: TouristDraft, tourIds: string[]): void {
 		if (tourist) store.updateTourist(tourist.id, draft, tourIds);
 		formOpen = false;
@@ -84,6 +99,14 @@
 			<article class="detail-panel">
 				<h2>{m.detail_related_tours()} <span class="count">{relatedTours.length}</span></h2>
 				<RelationList items={relatedTours} emptyText={m.detail_no_related_tours()} />
+			</article>
+
+			<article class="detail-panel">
+				<h2>
+					{m.detail_related_excursions()}
+					<span class="count">{relatedExcursions.length}</span>
+				</h2>
+				<RelationList items={relatedExcursions} emptyText={m.detail_no_related_excursions()} />
 			</article>
 		</div>
 	{:else}
