@@ -12,6 +12,8 @@ export type ExcursionCandidate = {
 
 export type ExcursionParticipant = ExcursionCandidate & {
 	paid: boolean;
+	/** Remark recorded for this tourist on this excursion; '' when there is none. */
+	note: string;
 };
 
 export type PaymentSummary = {
@@ -59,7 +61,8 @@ export function collectParticipants(
 		.filter((candidate) => candidate.enrolled)
 		.map((candidate) => ({
 			...candidate,
-			paid: excursion.paidTouristIds.includes(candidate.tourist.id)
+			paid: excursion.paidTouristIds.includes(candidate.tourist.id),
+			note: excursion.touristNotes[candidate.tourist.id] ?? ''
 		}));
 }
 

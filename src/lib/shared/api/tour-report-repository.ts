@@ -35,6 +35,15 @@ type Loose<T> = { [K in keyof T]?: unknown };
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const idList = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+const noteMap = (value: unknown): Record<string, string> => {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+
+	const notes: Record<string, string> = {};
+	for (const [id, note] of Object.entries(value as Record<string, unknown>)) {
+		if (typeof note === 'string' && note.trim()) notes[id] = note;
+	}
+	return notes;
+};
 const amount = (value: unknown): number =>
 	typeof value === 'number' && !Number.isNaN(value) ? value : 0;
 
@@ -114,6 +123,8 @@ function normalizeExcursion(excursion: Loose<Excursion>, tours: Tour[]): Excursi
 			? idList(excursion.touristIds)
 			: enrolledThroughTours(id, tours),
 		paidTouristIds: idList(excursion.paidTouristIds),
+		// Added after v3; documents written before it simply carry no notes.
+		touristNotes: noteMap(excursion.touristNotes),
 		receipts: Array.isArray(excursion.receipts) ? (excursion.receipts as Attachment[]) : [],
 		createdAt: text(excursion.createdAt),
 		updatedAt: text(excursion.updatedAt)

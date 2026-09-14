@@ -162,6 +162,7 @@ export class TourReportStore {
 		for (const excursion of this.data.excursions) {
 			excursion.touristIds = excursion.touristIds.filter((touristId) => touristId !== id);
 			excursion.paidTouristIds = excursion.paidTouristIds.filter((touristId) => touristId !== id);
+			delete excursion.touristNotes[id];
 		}
 		this.persist();
 	}
@@ -173,6 +174,7 @@ export class TourReportStore {
 			id: createId(),
 			touristIds: [],
 			paidTouristIds: [],
+			touristNotes: {},
 			receipts: [],
 			createdAt: now,
 			updatedAt: now
@@ -261,6 +263,26 @@ export class TourReportStore {
 		excursion.paidTouristIds = paid
 			? [...excursion.paidTouristIds, touristId]
 			: excursion.paidTouristIds.filter((id) => id !== touristId);
+		excursion.updatedAt = nowIso();
+		this.persist();
+	}
+
+	/**
+	 * A note scoped to one excursion — it is stored on the excursion, not on the
+	 * tourist, so the same person can carry different remarks on two trips.
+	 * An empty note removes the entry rather than storing a blank string.
+	 */
+	setExcursionTouristNote(excursionId: string, touristId: string, note: string): void {
+		const excursion = this.data.excursions.find((item) => item.id === excursionId);
+		if (!excursion) return;
+
+		const next = note.trim();
+		const current = excursion.touristNotes[touristId] ?? '';
+		if (next === current) return;
+
+		if (next) excursion.touristNotes[touristId] = next;
+		else delete excursion.touristNotes[touristId];
+
 		excursion.updatedAt = nowIso();
 		this.persist();
 	}
