@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasAnyPrice, tierLabel } from '$lib/entities/excursion/model/pricing';
 	import type { Excursion } from '$lib/entities/excursion/model/types';
 	import {
 		collectCandidates,
@@ -17,7 +18,7 @@
 
 	const candidates = $derived(collectCandidates(store.data, excursion));
 	const participants = $derived(collectParticipants(store.data, excursion));
-	const summary = $derived(summarisePayments(participants, excursion.price));
+	const summary = $derived(summarisePayments(participants));
 
 	/** The tourist whose note is open for editing — only ever one at a time. */
 	let editingId = $state<string | null>(null);
@@ -39,7 +40,7 @@
 		<span class="summary-chip">
 			{m.payments_summary({ paid: summary.paid, total: summary.total })}
 		</span>
-		{#if excursion.price > 0}
+		{#if hasAnyPrice(excursion)}
 			<span class="summary-chip">
 				{m.payments_collected({
 					collected: formatAmount(summary.collectedAmount, locale),
@@ -59,6 +60,26 @@
 							<small>{participant.viaTours.join(' · ')}</small>
 						</span>
 					</a>
+
+					{#if excursion.priceTiers.length > 1}
+						<select
+							class="tier-select"
+							aria-label={m.payment_tier_label({ name: participant.tourist.fullName })}
+							value={participant.tier.id}
+							onchange={(event) =>
+								store.setExcursionTouristTier(
+									excursion.id,
+									participant.tourist.id,
+									event.currentTarget.value
+								)}
+						>
+							{#each excursion.priceTiers as tier (tier.id)}
+								<option value={tier.id}>
+									{tierLabel(tier)} · {formatAmount(tier.price, locale)}
+								</option>
+							{/each}
+						</select>
+					{/if}
 
 					<button
 						class="note-toggle"
@@ -170,6 +191,26 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+	}
+
+	.tier-select {
+		flex: 0 0 auto;
+		max-width: 11rem;
+		min-height: 2.2rem;
+		padding: 0.3rem 0.5rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 999px;
+		background: white;
+		color: var(--text-muted);
+		font: inherit;
+		font-size: 0.72rem;
+		font-weight: 750;
+		cursor: pointer;
+	}
+
+	.tier-select:hover {
+		border-color: var(--brand);
+		color: var(--brand-dark);
 	}
 
 	.note-toggle {
@@ -339,6 +380,13 @@
 			width: 100%;
 			border-radius: 0.7rem;
 			order: 3;
+		}
+
+		.tier-select {
+			width: 100%;
+			max-width: none;
+			border-radius: 0.7rem;
+			order: 1;
 		}
 	}
 </style>

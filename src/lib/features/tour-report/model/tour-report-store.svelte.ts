@@ -1,3 +1,4 @@
+import { defaultTier } from '$lib/entities/excursion/model/pricing';
 import type { ExcursionStatus } from '$lib/entities/excursion/model/status';
 import type { ExcursionDraft } from '$lib/entities/excursion/model/types';
 import type { TourDraft } from '$lib/entities/tour/model/types';
@@ -163,6 +164,7 @@ export class TourReportStore {
 			excursion.touristIds = excursion.touristIds.filter((touristId) => touristId !== id);
 			excursion.paidTouristIds = excursion.paidTouristIds.filter((touristId) => touristId !== id);
 			delete excursion.touristNotes[id];
+			delete excursion.touristTiers[id];
 		}
 		this.persist();
 	}
@@ -175,6 +177,7 @@ export class TourReportStore {
 			touristIds: [],
 			paidTouristIds: [],
 			touristNotes: {},
+			touristTiers: {},
 			receipts: [],
 			createdAt: now,
 			updatedAt: now
@@ -187,6 +190,16 @@ export class TourReportStore {
 		if (!excursion) return;
 
 		Object.assign(excursion, draft, { updatedAt: nowIso() });
+
+		// Editing the tiers can delete one that participants were assigned to;
+		// those fall back to the default rather than keeping a dangling id.
+		excursion.defaultTierId = defaultTier(excursion).id;
+		for (const [touristId, tierId] of Object.entries(excursion.touristTiers)) {
+			if (!excursion.priceTiers.some((tier) => tier.id === tierId)) {
+				delete excursion.touristTiers[touristId];
+			}
+		}
+
 		this.persist();
 	}
 
@@ -263,6 +276,27 @@ export class TourReportStore {
 		excursion.paidTouristIds = paid
 			? [...excursion.paidTouristIds, touristId]
 			: excursion.paidTouristIds.filter((id) => id !== touristId);
+		excursion.updatedAt = nowIso();
+		this.persist();
+	}
+
+	/**
+	 * Which ticket price a participant pays on this excursion. The default tier
+	 * is stored as an absence, so changing the excursion's default re-prices
+	 * everyone who was never given a tier of their own.
+	 */
+	setExcursionTouristTier(excursionId: string, touristId: string, tierId: string): void {
+		const excursion = this.data.excursions.find((item) => item.id === excursionId);
+		if (!excursion) return;
+
+		const known = excursion.priceTiers.some((tier) => tier.id === tierId);
+		const next = known && tierId !== excursion.defaultTierId ? tierId : '';
+		const current = excursion.touristTiers[touristId] ?? '';
+		if (next === current) return;
+
+		if (next) excursion.touristTiers[touristId] = next;
+		else delete excursion.touristTiers[touristId];
+
 		excursion.updatedAt = nowIso();
 		this.persist();
 	}

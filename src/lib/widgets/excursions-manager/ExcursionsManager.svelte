@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { describePriceTiers, hasAnyPrice } from '$lib/entities/excursion/model/pricing';
 	import { excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { Excursion, ExcursionDraft } from '$lib/entities/excursion/model/types';
 	import ExcursionForm from '$lib/features/excursion-form/ui/ExcursionForm.svelte';
@@ -6,7 +7,6 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate } from '$lib/shared/lib/date';
-	import { formatAmount } from '$lib/shared/lib/number';
 	import { entityRoute } from '$lib/shared/model/navigation';
 	import EmptyState from '$lib/shared/ui/EmptyState.svelte';
 	import Modal from '$lib/shared/ui/Modal.svelte';
@@ -108,8 +108,8 @@
 						<div class="excursion-meta">
 							<span>◷ {excursion.time}</span>
 							{#if excursion.guide}<span>◎ {excursion.guide}</span>{/if}
-							{#if excursion.price > 0}
-								<span>◇ {m.field_price()}: {formatAmount(excursion.price, getLocale())}</span>
+							{#if hasAnyPrice(excursion)}
+								<span>◇ {m.field_price()}: {describePriceTiers(excursion, getLocale())}</span>
 							{/if}
 						</div>
 						<div class="card-badges">

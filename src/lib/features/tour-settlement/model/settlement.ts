@@ -1,3 +1,4 @@
+import { sumPrices } from '$lib/entities/excursion/model/pricing';
 import { isBillable } from '$lib/entities/excursion/model/status';
 import type { Excursion } from '$lib/entities/excursion/model/types';
 import type { Tour } from '$lib/entities/tour/model/types';
@@ -32,17 +33,17 @@ export function calculateTourSettlement(data: TourReportData, tour: Tour): TourS
 		.filter((excursion) => tour.excursionIds.includes(excursion.id))
 		.map((excursion) => {
 			const participantIds = tourParticipantIds(tour, excursion);
-			const participants = participantIds.length;
-			const paidCount = participantIds.filter((touristId) =>
+			const paidIds = participantIds.filter((touristId) =>
 				excursion.paidTouristIds.includes(touristId)
-			).length;
+			);
 
 			return {
 				excursion,
-				participants,
-				paidCount,
-				expectedAmount: excursion.price * participants,
-				collectedAmount: excursion.price * paidCount,
+				participants: participantIds.length,
+				paidCount: paidIds.length,
+				// Each participant is billed at their own tier, not at one price.
+				expectedAmount: sumPrices(excursion, participantIds),
+				collectedAmount: sumPrices(excursion, paidIds),
 				billable: isBillable(excursion.status)
 			};
 		});

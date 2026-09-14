@@ -1,3 +1,4 @@
+import { tierFor, type PriceTier } from '$lib/entities/excursion/model/pricing';
 import type { Excursion } from '$lib/entities/excursion/model/types';
 import type { Tourist } from '$lib/entities/tourist/model/types';
 import type { TourReportData } from '$lib/shared/api/tour-report-repository';
@@ -14,6 +15,8 @@ export type ExcursionParticipant = ExcursionCandidate & {
 	paid: boolean;
 	/** Remark recorded for this tourist on this excursion; '' when there is none. */
 	note: string;
+	/** The ticket price this participant pays — the excursion's default unless reassigned. */
+	tier: PriceTier;
 };
 
 export type PaymentSummary = {
@@ -62,20 +65,21 @@ export function collectParticipants(
 		.map((candidate) => ({
 			...candidate,
 			paid: excursion.paidTouristIds.includes(candidate.tourist.id),
-			note: excursion.touristNotes[candidate.tourist.id] ?? ''
+			note: excursion.touristNotes[candidate.tourist.id] ?? '',
+			tier: tierFor(excursion, candidate.tourist.id)
 		}));
 }
 
-export function summarisePayments(
-	participants: ExcursionParticipant[],
-	price: number
-): PaymentSummary {
-	const paid = participants.filter((participant) => participant.paid).length;
+/** Amounts add up each participant's own tier, so mixed adult/child prices stay correct. */
+export function summarisePayments(participants: ExcursionParticipant[]): PaymentSummary {
+	const paidParticipants = participants.filter((participant) => participant.paid);
+	const sum = (list: ExcursionParticipant[]): number =>
+		list.reduce((total, participant) => total + participant.tier.price, 0);
 
 	return {
 		total: participants.length,
-		paid,
-		expectedAmount: participants.length * price,
-		collectedAmount: paid * price
+		paid: paidParticipants.length,
+		expectedAmount: sum(participants),
+		collectedAmount: sum(paidParticipants)
 	};
 }

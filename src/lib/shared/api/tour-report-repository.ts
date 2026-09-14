@@ -1,7 +1,9 @@
 import type { Attachment } from '$lib/entities/attachment/model/types';
+import type { PriceTier } from '$lib/entities/excursion/model/pricing';
 import type { Excursion } from '$lib/entities/excursion/model/types';
 import type { Tour } from '$lib/entities/tour/model/types';
 import type { Tourist } from '$lib/entities/tourist/model/types';
+import { createId } from '$lib/shared/lib/id';
 
 /** Bump when the stored shape changes, and extend `parseTourReportData` to migrate. */
 export const DATA_VERSION = 3;
@@ -104,6 +106,9 @@ function normalizeTourist(tourist: Loose<Tourist>): Tourist {
 
 function normalizeExcursion(excursion: Loose<Excursion>, tours: Tour[]): Excursion {
 	const id = text(excursion.id);
+	// `price` is the pre-tier shape and no longer part of the type.
+	const legacyPrice = amount((excursion as { price?: unknown }).price);
+	const priceTiers = normalizeTiers(excursion.priceTiers, legacyPrice);
 
 	return {
 		id,
@@ -113,7 +118,13 @@ function normalizeExcursion(excursion: Loose<Excursion>, tours: Tour[]): Excursi
 		time: text(excursion.time),
 		guide: text(excursion.guide),
 		notes: text(excursion.notes),
-		price: amount(excursion.price),
+		// Before price tiers an excursion had one `price`; it becomes the unnamed
+		// base tier, so old documents keep charging exactly what they charged.
+		priceTiers,
+		defaultTierId: priceTiers.some((tier) => tier.id === text(excursion.defaultTierId))
+			? text(excursion.defaultTierId)
+			: priceTiers[0].id,
+		touristTiers: tierAssignments(excursion.touristTiers, priceTiers),
 		// Literals rather than imported constants: `shared` must not depend on
 		// `entities` at runtime. The types still check the values.
 		status: isExcursionStatus(excursion.status) ? excursion.status : 'pending',
@@ -129,6 +140,34 @@ function normalizeExcursion(excursion: Loose<Excursion>, tours: Tour[]): Excursi
 		createdAt: text(excursion.createdAt),
 		updatedAt: text(excursion.updatedAt)
 	};
+}
+
+/** Always yields at least one tier, so `priceTiers[0]` is safe everywhere above. */
+function normalizeTiers(value: unknown, legacyPrice: number): PriceTier[] {
+	const tiers = Array.isArray(value)
+		? value
+				.filter((tier): tier is Record<string, unknown> => !!tier && typeof tier === 'object')
+				.map((tier) => ({
+					id: text(tier.id) || createId(),
+					label: text(tier.label),
+					price: amount(tier.price)
+				}))
+		: [];
+
+	return tiers.length ? tiers : [{ id: 'base', label: '', price: legacyPrice }];
+}
+
+/** Assignments pointing at a tier that no longer exists fall back to the default. */
+function tierAssignments(value: unknown, tiers: PriceTier[]): Record<string, string> {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+
+	const assignments: Record<string, string> = {};
+	for (const [touristId, tierId] of Object.entries(value as Record<string, unknown>)) {
+		if (typeof tierId === 'string' && tiers.some((tier) => tier.id === tierId)) {
+			assignments[touristId] = tierId;
+		}
+	}
+	return assignments;
 }
 
 function enrolledThroughTours(excursionId: string, tours: Tour[]): string[] {

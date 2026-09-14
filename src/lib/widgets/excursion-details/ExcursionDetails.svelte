@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { describePriceTiers } from '$lib/entities/excursion/model/pricing';
 	import { EXCURSION_STATUSES, excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { ExcursionDraft } from '$lib/entities/excursion/model/types';
 	import ExcursionForm from '$lib/features/excursion-form/ui/ExcursionForm.svelte';
@@ -11,7 +12,6 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatDate, formatDateRange, formatDateTime } from '$lib/shared/lib/date';
-	import { formatAmount } from '$lib/shared/lib/number';
 	import { entityRoute } from '$lib/shared/model/navigation';
 	import DetailHeader from '$lib/shared/ui/DetailHeader.svelte';
 	import EmptyState from '$lib/shared/ui/EmptyState.svelte';
@@ -35,7 +35,11 @@
 					{ label: m.field_date(), value: formatDate(excursion.date, locale) },
 					{ label: m.field_time(), value: excursion.time },
 					{ label: m.field_guide(), value: excursion.guide },
-					{ label: m.field_price(), value: formatAmount(excursion.price, locale) },
+					{
+						label: excursion.priceTiers.length > 1 ? m.field_price_tiers() : m.field_price(),
+						value: describePriceTiers(excursion, locale),
+						wide: excursion.priceTiers.length > 1
+					},
 					{ label: m.field_notes(), value: excursion.notes, wide: true },
 					{ label: m.field_created_at(), value: formatDateTime(excursion.createdAt, locale) },
 					{ label: m.field_updated_at(), value: formatDateTime(excursion.updatedAt, locale) }

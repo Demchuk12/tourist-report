@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { describePriceTiers, hasAnyPrice } from '$lib/entities/excursion/model/pricing';
 	import { excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { TourStatus } from '$lib/entities/tour/model/types';
 	import { buildTourReport, collectReceiptIds } from '$lib/features/tour-settlement/model/report';
@@ -152,7 +153,7 @@
 								<td>{line.excursion.title}</td>
 								<td>{formatDate(line.excursion.date, locale)}</td>
 								<td>{excursionStatusLabels[line.excursion.status]()}</td>
-								<td class="numeric">{formatAmount(line.excursion.price, locale)}</td>
+								<td class="numeric">{describePriceTiers(line.excursion, locale)}</td>
 								<td class="numeric">{line.participants}</td>
 								<td class="numeric">{line.paidCount}</td>
 								<td class="numeric">{formatAmount(line.expectedAmount, locale)}</td>
@@ -186,8 +187,8 @@
 						<h3>
 							{line.excursion.title}
 							<span class="chip">{excursionStatusLabels[line.excursion.status]()}</span>
-							{#if line.excursion.price > 0}
-								<span class="chip">{formatAmount(line.excursion.price, locale)}</span>
+							{#if hasAnyPrice(line.excursion)}
+								<span class="chip">{describePriceTiers(line.excursion, locale)}</span>
 							{/if}
 						</h3>
 

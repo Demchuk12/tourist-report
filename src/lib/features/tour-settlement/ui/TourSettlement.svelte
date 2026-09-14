@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { describePriceTiers } from '$lib/entities/excursion/model/pricing';
 	import { excursionStatusLabels } from '$lib/entities/excursion/model/status';
 	import type { Tour } from '$lib/entities/tour/model/types';
 	import { calculateTourSettlement } from '$lib/features/tour-settlement/model/settlement';
@@ -39,7 +40,7 @@
 								>{excursionStatusLabels[line.excursion.status]()}</span
 							>
 						</td>
-						<td class="numeric">{formatAmount(line.excursion.price, locale)}</td>
+						<td class="numeric">{describePriceTiers(line.excursion, locale)}</td>
 						<td class="numeric">{line.participants}</td>
 						<td class="numeric">{line.paidCount}</td>
 						<td class="numeric">{formatAmount(line.expectedAmount, locale)}</td>
