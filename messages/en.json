@@ -206,5 +206,9 @@
 	"receipt_open": "Open receipt photo",
 	"action_add_receipt": "Add receipt photo",
 	"document_short": "Document",
-	"used_in_tours": "Assigned to tours: {count}"
+	"used_in_tours": "Assigned to tours: {count}",
+	"sample_text": "Nothing here yet. Create your own tour, or look around with invented data.",
+	"sample_add": "Fill with sample data",
+	"sample_note": "This is sample data: the tours, tourists and excursions are invented and stay in your browser.",
+	"sample_remove": "Remove the sample"
 }
