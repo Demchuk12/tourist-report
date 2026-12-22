@@ -337,6 +337,22 @@ export class TourReportStore {
 		await this.attachments.remove([attachmentId]);
 	}
 
+	/** Adds ready-made records next to whatever is already there. */
+	addRecords({ tours, tourists, excursions }: TourReportData): void {
+		this.data.tours.push(...tours);
+		this.data.tourists.push(...tourists);
+		this.data.excursions.push(...excursions);
+		this.persist();
+	}
+
+	/** Deletes every record the predicate picks, with its relations, as deleting by hand would. */
+	deleteRecords(matches: (id: string) => boolean): void {
+		const ids = (items: { id: string }[]) => items.map((item) => item.id).filter(matches);
+		for (const id of ids(this.data.tours)) this.deleteTour(id);
+		for (const id of ids(this.data.excursions)) this.deleteExcursion(id);
+		for (const id of ids(this.data.tourists)) this.deleteTourist(id);
+	}
+
 	private persist(): void {
 		const snapshot = $state.snapshot(this.data);
 		this.#saveQueue = this.#saveQueue

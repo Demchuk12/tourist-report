@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { createSampleData, isSampleId } from '$lib/features/sample-data/model/sample-data';
 	import type { TourReportStore } from '$lib/features/tour-report/model/tour-report-store.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -7,6 +8,14 @@
 
 	let { store }: { store: TourReportStore } = $props();
 
+	const isEmpty = $derived(
+		!store.data.tours.length && !store.data.tourists.length && !store.data.excursions.length
+	);
+	const hasSample = $derived(
+		[...store.data.tours, ...store.data.tourists, ...store.data.excursions].some((item) =>
+			isSampleId(item.id)
+		)
+	);
 	const activeTours = $derived(store.data.tours.filter((tour) => tour.status === 'active').length);
 	const upcomingTours = $derived(
 		[...store.data.tours]
@@ -25,6 +34,19 @@
 		</div>
 		<div class="storage-badge"><span></span>{m.saved_locally()}</div>
 	</div>
+
+	{#if hasSample}
+		<div class="sample-note">
+			<p>{m.sample_note()}</p>
+			<button
+				class="button secondary"
+				type="button"
+				onclick={() => store.deleteRecords(isSampleId)}
+			>
+				{m.sample_remove()}
+			</button>
+		</div>
+	{/if}
 
 	<div class="stats-grid">
 		<a href={sectionHref.tours}>
@@ -81,8 +103,19 @@
 			{:else}
 				<div class="panel-empty">
 					<span>🗓</span>
-					<p>{m.no_upcoming_tours()}</p>
-					<a class="button secondary" href={sectionHref.tours}>{m.action_create_first_tour()}</a>
+					<p>{isEmpty ? m.sample_text() : m.no_upcoming_tours()}</p>
+					<div class="panel-empty-actions">
+						{#if isEmpty}
+							<button
+								class="button primary"
+								type="button"
+								onclick={() => store.addRecords(createSampleData(getLocale()))}
+							>
+								{m.sample_add()}
+							</button>
+						{/if}
+						<a class="button secondary" href={sectionHref.tours}>{m.action_create_first_tour()}</a>
+					</div>
 				</div>
 			{/if}
 		</div>
@@ -120,6 +153,33 @@
 		border-radius: 50%;
 		background: var(--success);
 		box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12);
+	}
+
+	.sample-note {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		margin-bottom: 1rem;
+		padding: 0.85rem 1.2rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--brand-soft);
+	}
+
+	.sample-note p {
+		flex: 1 1 16rem;
+		margin: 0;
+		font-size: 0.88rem;
+		line-height: 1.5;
+	}
+
+	.panel-empty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.6rem;
 	}
 
 	.stats-grid {

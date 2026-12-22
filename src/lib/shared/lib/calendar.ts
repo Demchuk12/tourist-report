@@ -38,7 +38,7 @@ function parseDateKey(value: string): Date {
 	return new Date(`${value}T12:00:00Z`);
 }
 
-function addDays(value: string, amount: number): string {
+export function addDays(value: string, amount: number): string {
 	const date = parseDateKey(value);
 	date.setUTCDate(date.getUTCDate() + amount);
 	return date.toISOString().slice(0, 10);
